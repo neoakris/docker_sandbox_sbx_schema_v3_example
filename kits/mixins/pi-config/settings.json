@@ -1,0 +1,19 @@
+{
+  "lastChangelogVersion": "1.5.2",
+  "collapseChangelog": true,
+  "defaultProvider": "omlx",
+  "defaultModel": "Qwen3.5-9B-Claude-Deckard-Agent-Coder-Heretic-qx86-hi-mlx",
+  "defaultTools": [
+    "bash",
+    "read",
+    "write",
+    "edit",
+    "+codemode",
+    "-grep",
+    "-find",
+    "-ls"
+  ],
+  "packages": [
+    "npm:pi-timing"
+  ]
+}

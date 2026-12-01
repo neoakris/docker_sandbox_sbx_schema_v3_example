@@ -104,4 +104,11 @@ following reasons:
 --------------------------------------------------------------------------------------------
 
 # sbx (schema v3) + sbxenv.yaml Usage Notes and Tips
-1. 
+The following instructions have been manually tested / QA'd based on a factory reset Mac:  
+
+TO DO: QA'd these instructions by factory resetting my Mac
+1. Manually install oMLX, it's an extremely intuitive method of locally hosting AI models.
+   * It's got a great UX:
+     * A wizard that guides you through the setup, model download, and model benchmarking.
+     * My M3 has 36GB ram and the highest performing model that fit comfortably was 
+       "Qwen3.5-9B-Claude-Deckard-Agent-Coder-Heretic-qx86-hi-mlx" @ 8.96 GB in size.

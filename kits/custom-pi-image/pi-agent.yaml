@@ -1,0 +1,15 @@
+# syntax=docker/sandbox-kit:3
+kind: workload
+schemaVersion: "3"
+displayName: "pi-agent"
+description: |
+  This uses pi-agent.dockerfile to provide a base image to the sandbox.
+  (Based on a convention of pi-agent.yaml & pi-agent.dockerfile sharing the same base file name)
+capabilities:
+- type: com.docker.sandbox/sbx@1 #<-- declares the workload is prepared for sbx to manage the agent's launch
+- type: com.docker.sandbox/long-running@1 #<-- for running sandbox in detached mode (allows run in background)
+- type: com.docker.sandbox/network-policy@1 #<-- network whitelisting
+  config:
+    runtime:
+      allow:
+      - registry.npmjs.org

@@ -1,0 +1,19 @@
+# syntax=docker/sandbox-kit:3
+kind: mixin
+schemaVersion: "3"
+displayName: pi-config
+description: |
+  This uses pi-config.dockerfile to add customizable config files to the sandbox.
+
+capabilities:
+- type: com.docker.sandbox/network-policy@1
+  config:
+    runtime:
+      allow:
+      - "localhost:8000" #corresponds to LLM models locally hosted via oMLX
+      - "*.docker.io:443" #allows docker pull from docker hub
+      - "production.cloudfront.docker.com:443" #allows docker pull from docker hub
+# NOTE anytime you update these permissions you'll need to re-create the sandbox
+# for the changes to take effect.
+# Example Command:
+# cd ~/docker_sandbox_sbx_schema_v3_example ; sbx rm --force local ; sbx env run --force
