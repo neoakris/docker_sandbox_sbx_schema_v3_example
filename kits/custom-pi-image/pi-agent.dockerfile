@@ -66,8 +66,8 @@ apt-get clean
 rm -rf /var/lib/apt/lists/*
 EOF
 
-RUN mkdir -p /usr/local/share/ca-certificates/caddy
-COPY caddy_smallstep_generated_root_ca.crt /usr/local/share/ca-certificates/caddy/root_ca.crt
+RUN mkdir -p /usr/local/share/ca-certificates
+COPY caddy_smallstep_generated_root_ca.crt /usr/local/share/ca-certificates/caddy-ca.crt
 RUN update-ca-certificates
 
 # The version installed is read out of the document ADDed above rather than

@@ -104,7 +104,11 @@ following reasons:
 --------------------------------------------------------------------------------------------
 
 # sbx (schema v3) + sbxenv.yaml Usage Notes and Tips
-The following instructions have been manually QA'd and tested on a factory reset Mac:
+The following instructions have been manually QA'd and tested on a factory reset Mac:  
+NOTE: It's still a bit rough and needs another round of QA/testing from a clean slate.
+There are still bugs to work out (around step 19), but overall it's a good example.
+(Trying to figure out the right way vs the quick way/avoiding easy workarounds.)
+
 1. Manually Install brew
    * [brew](https://brew.sh/): Mac's package manager, it makes installing other apps easy.
 2. Verify brew install
