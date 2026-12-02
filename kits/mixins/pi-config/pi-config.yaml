@@ -11,9 +11,27 @@ capabilities:
     runtime:
       allow:
       - "localhost:8000" #corresponds to LLM models locally hosted via oMLX
+      # Note: from within an sbx sandbox VM, host.docker.internal maps to the host Mac's localhost
+      - "host.docker.internal:8000"
+      - "localhost:8443" #sbx credential substitution requires HTTPS
+      - "host.docker.internal:8443" #caddy is used to add HTTPS listerner
       - "*.docker.io:443" #allows docker pull from docker hub
       - "production.cloudfront.docker.com:443" #allows docker pull from docker hub
-# NOTE anytime you update these permissions you'll need to re-create the sandbox
-# for the changes to take effect.
+# NOTE in most cases config updates, require the sandbox to be re-created for the
+# changes to take effect.
 # Example Command:
-# cd ~/docker_sandbox_sbx_schema_v3_example ; sbx rm --force local ; sbx env run --force
+# cd ~/docker_sandbox_sbx_schema_v3_example ; sbx rm sbxenv-sandbox --force ; sbx env run --force
+# (README.md step 13 explains how this works)
+- type: com.docker.sandbox/credential@1
+  config:
+    service: locally-hosted-omlx
+    phase: runtime
+    apiKey:
+      proxyManaged: true
+      inject:
+      - domain: host.docker.internal
+        header: Authorization
+        format: "Bearer %s"
+      - domain: localhost
+        header: Authorization
+        format: "Bearer %s"

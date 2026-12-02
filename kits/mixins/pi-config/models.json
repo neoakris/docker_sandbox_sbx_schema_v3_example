@@ -1,15 +1,15 @@
 {
   "providers": {
     "omlx": {
-      "baseUrl": "http://host.docker.internal:8000/v1",
-      "api": "openai-completions",
-      "apiKey": "${OMLX_API_KEY}",
+      "baseUrl": "https://host.docker.internal:8443/v1",
+      "apiKey": "sbx-proxy-substituted-credential",
       "authHeader": true,
+      "api": "openai-completions",
       "models": [
         {
           "id": "Qwen3.5-9B-Claude-Deckard-Agent-Coder-Heretic-qx86-hi-mlx",
           "name": "Qwen3.5-9B-Claude-Deckard-Agent-Coder-Heretic-qx86-hi-mlx",
-          "reasoning": false,
+          "reasoning": true,
           "input": [
             "text"
           ],

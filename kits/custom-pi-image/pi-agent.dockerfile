@@ -64,8 +64,11 @@ ln -s /usr/local/go/bin/go /usr/local/bin/go
 ln -s /usr/local/go/bin/gofmt /usr/local/bin/gofmt
 apt-get clean
 rm -rf /var/lib/apt/lists/*
-
 EOF
+
+RUN mkdir -p /usr/local/share/ca-certificates/caddy
+COPY caddy_smallstep_generated_root_ca.crt /usr/local/share/ca-certificates/caddy/root_ca.crt
+RUN update-ca-certificates
 
 # The version installed is read out of the document ADDed above rather than
 # re-resolved from the registry at RUN time, so what lands in the image is a

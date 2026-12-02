@@ -136,7 +136,7 @@ The following instructions have been manually QA'd and tested on a factory reset
         select all text keyboard shortcut.
       * It's used to grants access to AI VLMs hosted on your Mac.
       * If you forget it you can look it up by pasting the following in a terminal  
-        `cat /Users/$USER/.omlx/settings.json | grep '"api_key":'`
+        `cat /Users/$USER/.omlx/settings.json | grep "\"api_key\":" | cut -d ":" -f 2 | tr -d "\"|,| "`
    1. Click "Start Server"
 5. Use oMLX to download a VLM (Vision Language Model), which is used to power AI agents:
    1. Navigate to http://127.0.0.1:8000/admin/dashboard?tab=models&modelsTab=downloader&source=hf
@@ -176,11 +176,11 @@ The following instructions have been manually QA'd and tested on a factory reset
    * Docker sbx has no such licensing limitations and no dependency on Docker Desktop.  
      If you wanted to, you'd be fine to use docker sbx with Rancher Desktop.
    * Docker sbx has 2 modes of usage
-     1. `sbx --cloud` ... runs sandboxes in the cloud and costs money.
+     1. `sbx --cloud` ... runs sandboxes in the cloud, which cost money.
      1. `sbx` without the --cloud flag, is 100% free, because the sandboxes run in a micro
         VM hosted on your local machine.
-   * The only (negligible) downside of docker sbx, is that you need to create an account
-     and login to it.
+   * The only (negligible) downside of docker sbx, is that you need to create and login
+     to a docker account.
 7. Manually install docker's sbx CLI tool, and login with it:
    * https://docs.docker.com/ai/sandboxes/install/#install-on-macos says to install using
      brew.
@@ -190,6 +190,10 @@ The following instructions have been manually QA'd and tested on a factory reset
      brew trust docker/tap
      brew install docker/tap/sbx
      sbx login
+     sbx --version
+     # As a side note sbx version v0.55.0 is what this is tested against
+     # I moved away from experimental 'sbx secret set-custom' command syntax
+     # (which is subject to change), in favor of stable syntax.
      ```
    * (The sbx login command will trigger a pop up in the browser asking you to confirm)  
      In the sbx login web page:
@@ -200,32 +204,29 @@ The following instructions have been manually QA'd and tested on a factory reset
         Your device is connected. Close this window and return to the app."
    * Run `sbx login` a second time. You should see:  
      `You are signed in`
-8. In oMLX make a non-admin API key: (best practice)  
-   * http://127.0.0.1:8000/admin/dashboard?tab=settings&settingsTab=global#settings-auth  
-     cmd+f the page for "Additional API Keys" you'll see a button labeled [+ Add] 
-     Under the [+ Add] button will be a wand icon, that can be clicked to genereate a
-     randomized key.
-   * Name it sbx and don't forget to click [Create] Button.
-   * There is no need to store the non-admin API key in a password manager, because
-     it ends up cleartext in your home dir.
-   * You can use the following command to look it up:  
-     `cat /Users/$USER/.omlx/settings.json | grep -A 5 sub_keys`
-9. Verify the VLM download is complete or wait for it to complete  
+8. Verify the VLM download is complete or wait for it to complete  
    * If you go this page  
      http://127.0.0.1:8000/admin/dashboard?tab=models&modelsTab=downloader&source=hf
-   * At the bottom of the page You should see confirmation that the download is Complete.  
-10. Read some useful background contextual info about oMLX
-    * A lack of https isn't too bad when navigating to localhost (127.0.0.1), as the
-      traffic doesn't cross over the network.
-    * This page can be used to manually load the model  
-      http://127.0.0.1:8000/admin/dashboard?tab=settings&settingsTab=global#settings-auth  
-      (It's fine to do so, but there's no need to do so, as it'll auto load upon initial
-      API request.)
-11. Use brew to install VS Codium
+   * At the bottom of the page, you should see confirmation that the download is Complete.  
+9. Read some useful background contextual info about oMLX
+   * A lack of https isn't too bad when navigating to localhost (127.0.0.1), as the
+     traffic doesn't cross over the network.
+   * That said sbx's credential substitution proxy will refuse to work unless HTTPS is
+     present, so we'll add it shortly.
+   * This page can be used to manually load the model  
+     http://127.0.0.1:8000/admin/dashboard?tab=settings&settingsTab=global#settings-auth  
+     (It's fine to do so, but there's no need to do so, as it'll auto load upon initial
+     API request.)
+   * oMLX has the ability to generate "Additional API Keys" (sub_keys with non admin
+     rights). That said I've tested that workflow and determined that pi.dev will refuse
+     to work with non-admin oMLX api sub_keys. So we're intentionally not using that
+     feature.
+10. Use brew to install VS Codium
     ```shell
     brew install --cask vscodium
     ```
-12. Clone this repo and open it in codium
+11. Clone this repo TO YOUR HOME DIR, so copy pasteable commands will work correct, and
+    open it in codium (in case you need or want to modify anything)
     ```shell
     # [admin@Mac:~]
     git clone https://github.com/neoakris/docker_sandbox_sbx_schema_v3_example.git
@@ -234,50 +235,158 @@ The following instructions have been manually QA'd and tested on a factory reset
     # [admin@Mac:~/docker_sandbox_sbx_schema_v3_example]
     codium .
     ```  
-    Note `codium .` opens codium with the context of your current directory.
-13. Use sbx to store the non-admin API key in Mac's credentials keychain.
-    ```shell
-    # [admin@Mac:~]
-    export REAL_API_KEY=$(cat /Users/$USER/.omlx/settings.json | grep -A 5 sub_keys | grep '"key":' | cut -d ':' -f 2 | tr -d '"|,| ')
+    Note `codium .` opens VS Codium with the context of your current directory.
+12. Verify you updated oMLX to serve traffic on 0.0.0.0
+    * Since sbx agents run in a sandboxed micro VM, they won't be able to access oMLX
+      using the 127.0.0.1 localhost IP.
+    * http://127.0.0.1:8000/admin/dashboard?tab=settings&settingsTab=global#settings-server  
+      If you go to that page Verify Host shows Open to all (0.0.0.0)  
+      Note: You may need to scroll to the bottom of the page and click  
+      [Save Settings] & [Restart Server] for the change to take effect.  
+      (The server should restart within 7 seconds.)
+    * There's no need to worry about sending the API key unencrypted, because despite
+      0.0.0.0, the traffic is still traveling over localhost. Also even if you 
+      mis-configure something it'd only be exposed on your LAN.
+    * That said we'll be adding HTTPS shortly.  
+13. Install and configure caddy to expose oMLX via HTTPS
+    * oMLX doesn't have a native option to enable HTTPS, so we'll use Caddy Server
+      to add an HTTPS listener to oMLX.
+    * In terms of **why we're doing this**:
+      * https://docs.docker.com/ai/sandboxes/configuration/credentials/#how-credential-injection-works  
+        ^-- Explains how sbx injects credentials so an agent can use credentials
+            despite not knowing their value.
+      * There's basically 2 options, both of which use a sbx managed local proxy:
+        1. Stable credential handling option:  
+           Injects authentication headers to outbound for traffic destined for
+           configured URLs.
+        2. Experimental credential handling option:
+           Accepts a configured placeholder value, and then does a substitution
+           of the placeholder value for the real value on outbound traffic.
+           (The experimental part is the syntax is subject to change.)
+      * If you carefully read the doc linked above, it mentions that in both cases
+        the sbx managed proxy will ONLY inject or substitute auth credential for
+        outbound HTTPS traffic.
+      * The proxy refuses to do credential injection/substitution for HTTP traffic
+        even if it's going over localhost.
+      * So Caddy allows oMLX to be exposed via HTTPS, and HTTPS is required for
+        sbx's credential substitution to work.
+    * Copy paste the following to configure Caddy
+      ```shell
+      [admin@Mac:~]
+      brew install caddy
+      # ^-- This installs caddy
 
-    echo $REAL_API_KEY
-    # ^-- verify that looks correct, based on comparing it to the following:
-    cat /Users/$USER/.omlx/settings.json | grep -A 5 sub_keys
+      brew services start caddy
+      # ^-- This makes sure caddy auto starts on bootup
 
-    printf '%s' $REAL_API_KEY | sbx secret set-custom --host localhost --env OMLX_API_KEY --value-stdin
-    # ^-- this stores the secret in sbx
-    ```
-    * Run `sbx secret ls`  
-      Which shows the first 6 and last 4 characters of the secret, which can be handy
-      to verify correctness.
-    * If you mess up or need to rotate the key, you can clear the secret by running  
-      `sbx secret rm --host localhost`
-14. The last command will return a message that you should temporarily store in a text
-    file.  
-    Your value will be different, but it'll look something like this:
-    ```console
-    Created custom secret sbx-cs-acrSgQoV2R4MBxxI for target localhost env OMLX_API_KEY ((global))
+      # v-- These next commands will configure caddy
+      mkdir -p /opt/homebrew/etc
+      
+      # v-- copy paste this as a multi-line command (5 lines long) and it will generate the needed config file
+      cat << EOF | tee /opt/homebrew/etc/Caddyfile
+      localhost:8443, host.docker.internal:8443 {
+        reverse_proxy localhost:8000
+      }
+      EOF
+      
+      # v-- verify the config file was created (if :8443 is taken adjust config as needed)
+      cat /opt/homebrew/etc/Caddyfile
 
-    Generated placeholder:  sbx-cs-acrSgQoV2R4MBxxI
-
-    You may need to update environment variable OMLX_API_KEY inside existing sandboxes to "sbx-cs-acrSgQoV2R4MBxxI" (the placeholder value).
-    ```
-15. Update sbxenv.yaml's API KEY ENV var to use the placeholder value.  
-    * Note: An AI Agent running in the sbx sandbox will never see the real non-admin key.  
-      It'll only ever see this placeholder api key.  
-      sbx will use a local host proxy that it manages to do a find and replace modification
-      of outgoing network requests to replace the placeholder API key with the real value
-      at the last minute.
-    * ```shell
-      # [admin@Mac:~/docker_sandbox_sbx_schema_v3_example]
-      codium ~/docker_sandbox_sbx_schema_v3_example/sbxenv.yaml
-      # ^-- update line 14 to use your placeholder API key.
-      # Dont forget to save the file after editing.
-
-      cat ~/docker_sandbox_sbx_schema_v3_example/sbxenv.yaml | grep OMLX_API_KEY:
-      # ^-- Verify you see your placeholder value.
+      brew services restart caddy
+      # ^-- restart caddy, so it'll use the new config
       ```
-16. Finish configuring sbx
+    * The following commands are done to do a basic smoke test of Caddy
+      ```shell
+      [admin@Mac:~]
+      export OMLX_API_KEY=$(cat /Users/$USER/.omlx/settings.json | grep "\"api_key\":" | cut -d ":" -f 2 | tr -d "\"|,| ")
+      echo $OMLX_API_KEY
+      curl http://localhost:8000/v1/models -H "Authorization: Bearer $OMLX_API_KEY"
+      curl -k https://localhost:8443/v1/models -H "Authorization: Bearer $OMLX_API_KEY"
+      # Both should return 
+      # {"object":"list","data":[{"id":"Qwen3.5-9B-Claude-Deckard-Agent-Coder-Heretic-qx86-hi-mlx","object":"model","created":1796183514,"owned_by":"omlx","model_type":"vlm","max_model_len":262144}]}
+      ```
+    * Note per the following sources
+      * https://caddyserver.com/docs/automatic-https#local-https
+      * https://formulae.brew.sh/formula/caddy
+    * Caddy uses golang libraries written by smallstep, to generate a unique root CA crt,
+      that's used to sign auto provisioned certs that allow HTTPS on the domain names:  
+      localhost & host.docker.internal  
+    * `cat $HOMEBREW_PREFIX/var/lib/caddy/pki/authorities/local/root.crt`
+      can be used to see the root CA cert.
+    * The following command can be used to make Chrome and Safari Browsers trust the localhost HTTPS cert.  
+      (Note after running the command the browsers will need be quit and restarted)
+      `sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain $HOMEBREW_PREFIX/var/lib/caddy/pki/authorities/local/root.crt`
+    * `sbx daemon restart` needs to be run so sbx proxy will trust Caddy's CA.crt
+14. Use sbx to store the oMLX Admin API key in Mac's credentials keychain.  
+    Note there are 2 different credential methods, I'll demonstrate both
+    * sbx's 1st credential method:
+      * Stable Methodology
+      * Works by injecting an auth header into outbound traffic destined for
+        configured domain names.
+      * Configuration of the 1st methodology involves 2 parts: 
+        * 1st sbx credential method part 1 of 2: Imperative Config  
+          Copy-Paste the following Commands to Configure this part  
+          ```shell
+          # [admin@Mac:~]
+          sbx secret ls
+          # ^-- returns No secrets found
+      
+          # v-- This is an example of the stable credential methodology
+          sbx secret set locally-hosted-omlx \
+            --sandbox sbxenv-sandbox \
+            --command 'cat /Users/$USER/.omlx/settings.json | grep "\"api_key\":" | cut -d ":" -f 2 | tr -d "\"|,| "'
+      
+          sbx secret ls
+          # ^-- now the above returns the following
+          # SCOPE            TYPE      NAME                  SECRET
+          # sbxenv-sandbox   service   locally-hosted-omlx   (stored)
+          # "sbxenv-sandbox" refers to the name of the sandbox, defined in line 3 of sbxenv.yaml
+          ```
+        * 1st sbx credential method part 2 of 2: Declarative Config  
+          (This has already been done for you, just an FYI, review the following to understand)
+          * `codium ~/docker_sandbox_sbx_schema_v3_example/kits/mixins/pi-config/pi-config.yaml`
+          * It mentions for domain "host.docker.internal" (which corresponds to Mac hosting oMLX).  
+            It will inject an Authorization header of -H "Authorization: Bearer %s" for outbound
+            traffic going to host.docker.internal, and the value of variable %s, came from the
+            --command run during '1st sbx credential method part 1 of 2: Imperative Config'
+    * sbx's 2nd credential method:
+      * Experimental Methodology (works in sbx v0.55.0, but syntax may change in future versions)
+      * Works by sbx managed locally hosted proxy, intercepting traffic for a configured
+        domain, and substituting a declaratively configured placeholder value for an
+        imperatively configured real value.
+      * Configuration of the 1st methodology involves 2 parts: 
+        * 2nd sbx credential method part 1 of 2: Imperative Config  
+          Copy-Paste the following Commands to Configure this part  
+          ```shell
+          # [admin@Mac:~]
+          export REAL_API_KEY=$(cat /Users/$USER/.omlx/settings.json | grep "\"api_key\":" | cut -d ":" -f 2 | tr -d "\"|,| ")
+          
+          echo $REAL_API_KEY
+
+          # v-- This is a multi-line command
+          printf '%s\n' $REAL_API_KEY | sbx secret set-custom \
+            --sandbox 'sbxenv-sandbox' \
+            --host 'localhost' \
+            --host 'host.docker.internal' \
+            --placeholder 'sbx-proxy-substituted-credential' \
+            --value-stdin
+
+          # Notes:
+          # * sbxenv-sandbox corresponds to line 3 of sbxenv.yaml
+          # * sbx-managed-local-proxy will only do a find and replace substitution
+          #   of outbound HTTPS traffic destined for localhost or host.docker.internal
+          #   And the place holder value of 'sbx-proxy-substituted-credential'
+          #   will be replaced with the value of $REAL_API_KEY
+
+          sbx secret ls
+          ```
+        * 2nd sbx credential method part 2 of 2: Declarative Config  
+          (This has already been done for you, just an FYI, review the following to understand)
+          * `codium ~/docker_sandbox_sbx_schema_v3_example/kits/mixins/pi-config/models.json`
+          * You'll notice the placeholder value has been declaratively configured.
+          * The advantage of this 2nd approach is that you don't need to know the format of
+            the auth header.
+15. Finish configuring sbx
     * So far we installed sbx, logged into docker, and added a credential to keyring.
     * sbx needs to be initialized with a global network policy. 
       (builds will fail until this is done)
@@ -287,52 +396,86 @@ The following instructions have been manually QA'd and tested on a factory reset
       #     to get captured in code.
       # Possible Values: sbx policy init <allow-all|balanced|deny-all>
       ```
+16. Finish configuring https based localhost & host.docker.internal
+    * So far Caddy's smallstep.com golang library generated root CA cert, that was used to
+      sign auto provisioned HTTPS certs for localhost & host.docker.internal. Is only
+      recognized by as a trusted root CA by Mac.
+    * Now we need the sandbox to recognize it.
+      `cp $HOMEBREW_PREFIX/var/lib/caddy/pki/authorities/local/root.crt ~/docker_sandbox_sbx_schema_v3_example/kits/custom-pi-image/caddy_smallstep_generated_root_ca.crt`
+    * This repo ships with a blank placeholder file, so that dockerx build can run
+      successfully even with an empty file.
+    * That said the command you ran should have updated the file, and then dockerx
+      build process that gets triggered by sbx env run, will make the root ca cert
+      trusted by the sandbox micro VM image.
 17. Use sbxenv.yaml to auto locally build and run pi using a fully sandboxed locally
-    hosted AI model.
-    ```shell
-    # [admin@Mac:~/docker_sandbox_sbx_schema_v3_example]
-    cd ~/docker_sandbox_sbx_schema_v3_example
-    sbx env run --force
-    # ^-- --force just avoids the need to confirm with y
-    # The first run may take 5 minutes since it will locally build a custom sandbox kit image
-    # Subsequent runs will start in 1 second.
-    ```
+    hosted AI model.  
+    * ```shell
+      # [admin@Mac:~]
+      cd ~/docker_sandbox_sbx_schema_v3_example
+  
+      # [admin@Mac:~/docker_sandbox_sbx_schema_v3_example]
+      sbx env run --force
+      # ^-- --force just avoids the need to confirm with y
+      # (although 1st run will have an initial prompt to approve credentials)
+
+      # v-- you're terminal will end up here
+      # [agent@sbxenv-sandbox:~]
+      # (close terminal or type exit to get out of the sandbox)
+      ```
+    * Some notes of interest:
+      1. The first run will Prompt you to approve credentials associated with
+         locally-hosted-omlx. (Press 1 to Approve.)
+      2. The first run will take about 5 minutes to complete, since it's locally building
+         a custom sandbox kit micro VM image. (Subsequent runs will start in ~1 second.)
+      3. You'll notice it takes you into the sandbox [agent@sbxenv-sandbox].  
+         Before tinkering with that as an FYI, open a new terminal with context [admin@mac:~]  
+         `cat ~/.config/sbx/credentials.yaml` can be used to see confirmation of your approval.  
+         `rm ~/.config/sbx/credentials.yaml` can be used to revoke your approval/reset state.
 18. Important Note: Anytime you update the declarative config, you'll need to rebuild the
     local image.
     * Using:  
-      `cd ~/docker_sandbox_sbx_schema_v3_example ; sbx rm --force local ; sbx env run --force`
+      `cd ~/docker_sandbox_sbx_schema_v3_example ; sbx rm sbxenv-sandbox --force ; sbx env run --force`
     * `sbx ls`
-    * ```console
+      ```console
       SANDBOX           AGENT             STATUS                 PORTS   WORKSPACE   CREATED
       local             custom-pi-image   ● running (detached)           -           33s
       sbx-kit-builder   sbx-kit-builder   ● running (detached)           -           10m
       ```
-19. Verify you updated oMLX to serve traffic on 0.0.0.0
-    * Since sbx agents run in a sandboxed micro VM, they won't be able to access oMLX
-      using the 127.0.0.1 localhost IP.
-    * http://127.0.0.1:8000/admin/dashboard?tab=settings&settingsTab=global#settings-server  
-      If you go to that page Verify Host shows Open to all (0.0.0.0)  
-      Note: You may need to scroll to the bottom of the page and click  
-      [Save Settings] & [Restart Server] for the change to take effect.  
-      (The server should restart within 7 seconds.)
-    * There's no need to worry about sending the API key unencrypted, because despite
-      0.0.0.0, the traffic is still traveling over localhost. Also even if you mis-configure
-      something it'd only be exposed on your LAN.
-20. Basic Smoke Testing: 
+19. Basic Smoke Test Troubleshooting and Usage: 
+    * Verify secrets look correct before moving on  
+      `sbx secret ls`
     * `cd ~/docker_sandbox_sbx_schema_v3_example ; sbx env run --force`
+    * Open a 2nd terminal and paste the following:  
+      `tail -f "/Users/$USER/Library/Application Support/com.docker.sandboxes/sandboxes/sandboxd/daemon.log"`  
+      ^-- That shows you logs, which can be used to verify credential substitution proxy is working
     * ```shell
       # [agent@local:~]
       curl google.com
       # ^-- will tell you need to approve
       #     It will suggust an imperative CLI command you can use to quickly approve
+      #     (the imerative network policy approval command would need to be run outside the sandbox.)
+
       npm update
-      # ^-- This will work, because of a declarative network policy.
+      # ^-- This will work, because of whitelisting in declarative network policy
+
+      docker pull docker.io/curlimages/curl:latest
+      # ^-- This also works, because of whitelisting in declarative network policy
+
+      # [agent@local:~]
+      curl http://host.docker.internal:8000/v1/models -H "Authorization: Bearer sbx-proxy-substituted-credential"
+      # ^-- This will fail, because sbx proxy will not substitue outbound HTTP traffic
+      # ^-- returns {"error":{"message":"Invalid API key","type":"authentication_error","param":null,"code":null}}
+      curl -k https://host.docker.internal:8443/v1/models -H "Authorization: Bearer sbx-proxy-substituted-credential"
+      # TO DO fix CA not recognized, works with -k 
       pi
-      # ^-- will start the pi agent.
+      # ^-- will start the pi agent. (also fails with CA issue...)
       test
       # ^-- test the pi agent responds to a prompt
       ```
-    * The imperative network policy approval command would need to be run outside the sandbox
-    * Alternatively you can declaratively approve by editing pi-config.yaml & rebuilding
-      which would capture the network policy as code.  
-      `codium ~/docker_sandbox_sbx_schema_v3_example/kits/mixins/pi-config/pi-config.yaml`
+    * If you need to whitelist more domains, you can do it imperatively using curl command's
+      feedback suggestions, or alternatively declaratively approve by editing pi-config.yaml
+      & rebuilding which would capture the network policy as code.  
+      `codium ~/docker_sandbox_sbx_schema_v3_example/kits/mixins/pi-config/pi-config.yaml`  
+      `cd ~/docker_sandbox_sbx_schema_v3_example ; sbx rm sbxenv-sandbox --force ; sbx env run --force`
+20. Further Explanations for understanding:
+    * TO DO
