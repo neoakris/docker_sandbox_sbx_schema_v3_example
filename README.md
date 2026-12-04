@@ -104,11 +104,7 @@ following reasons:
 --------------------------------------------------------------------------------------------
 
 # sbx (schema v3) + sbxenv.yaml Usage Notes and Tips
-The following instructions have been manually QA'd and tested on a factory reset Mac:  
-NOTE: It's still a bit rough and needs another round of QA/testing from a clean slate.
-There are still bugs to work out (around step 19), but overall it's a good example.
-(Trying to figure out the right way vs the quick way/avoiding easy workarounds.)
-
+The following instructions have been manually QA'd and tested on a factory reset Mac:
 1. Manually Install brew
    * [brew](https://brew.sh/): Mac's package manager, it makes installing other apps easy.
 2. Verify brew install
@@ -322,7 +318,18 @@ There are still bugs to work out (around step 19), but overall it's a good examp
       `sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain $HOMEBREW_PREFIX/var/lib/caddy/pki/authorities/local/root.crt`
     * `sbx daemon restart` needs to be run so sbx proxy will trust Caddy's CA.crt
 14. Use sbx to store the oMLX Admin API key in Mac's credentials keychain.  
-    Note there are 2 different credential methods, I'll demonstrate both
+    * Notes:
+      * It's possible to scope a secret to a sandbox, but I don't recommend doing so.
+        I'd recommen ALWAYS using global secrets, due to the following logic.
+        * sbx isn't perfectly idempotent, so for certain config changes to take effect
+          it's necessary to delete and recreate the sandbox.
+        * BUT deleting a sandbox forces sandbox scoped secrets to be deleted.
+        * So currently certain changes would require deleting sandbox,
+          recreating sandbox scoped secrets, and then recreating secrets.
+        * Using global secrets allows you to easily delete and create the sandbox
+          without needing to recreate the secrets.
+        * Thus the following flag is intentionally removed `--sandbox sbxenv-sandbox \`
+      * There are 2 different credential methods, I'll demonstrate both
     * sbx's 1st credential method:
       * Stable Methodology
       * Works by injecting an auth header into outbound traffic destined for
@@ -337,7 +344,6 @@ There are still bugs to work out (around step 19), but overall it's a good examp
       
           # v-- This is an example of the stable credential methodology
           sbx secret set locally-hosted-omlx \
-            --sandbox sbxenv-sandbox \
             --command 'cat /Users/$USER/.omlx/settings.json | grep "\"api_key\":" | cut -d ":" -f 2 | tr -d "\"|,| "'
       
           sbx secret ls
@@ -369,7 +375,6 @@ There are still bugs to work out (around step 19), but overall it's a good examp
 
           # v-- This is a multi-line command
           printf '%s\n' $REAL_API_KEY | sbx secret set-custom \
-            --sandbox 'sbxenv-sandbox' \
             --host 'localhost' \
             --host 'host.docker.internal' \
             --placeholder 'sbx-proxy-substituted-credential' \
@@ -390,6 +395,13 @@ There are still bugs to work out (around step 19), but overall it's a good examp
           * You'll notice the placeholder value has been declaratively configured.
           * The advantage of this 2nd approach is that you don't need to know the format of
             the auth header.
+        * NOTE: The 2nd methodology isn't actually working correctly in step 19, that said
+          the reason it's not working is related to a complication with the custom CA. I'll
+          leave this here as most of the explanation should still be valid, and I suspect the
+          logic would work with a HTTPS cert signed by lets encrypt. I'll also put in a bug/
+          feature request to see if there's a good way to get this working.
+         * There's a catch 22 where sbx proxy is needed for cred substitution, but it also
+           breaks custom CA.
 15. Finish configuring sbx
     * So far we installed sbx, logged into docker, and added a credential to keyring.
     * sbx needs to be initialized with a global network policy. 
@@ -400,6 +412,8 @@ There are still bugs to work out (around step 19), but overall it's a good examp
       #     to get captured in code.
       # Possible Values: sbx policy init <allow-all|balanced|deny-all>
       ```
+    * If you want to change the sbx network policy later you can use  
+      `sbx policy reset`     
 16. Finish configuring https based localhost & host.docker.internal
     * So far Caddy's smallstep.com golang library generated root CA cert, that was used to
       sign auto provisioned HTTPS certs for localhost & host.docker.internal. Is only
@@ -437,21 +451,27 @@ There are still bugs to work out (around step 19), but overall it's a good examp
          `rm ~/.config/sbx/credentials.yaml` can be used to revoke your approval/reset state.
 18. Important Note: Anytime you update the declarative config, you'll need to rebuild the
     local image.
-    * Using:  
-      `cd ~/docker_sandbox_sbx_schema_v3_example ; sbx rm sbxenv-sandbox --force ; sbx env run --force`
+    * sbx isn't perfectly idemopotent, so it's recommended to use the following command for improved idempotency:  
+      * `cd ~/docker_sandbox_sbx_schema_v3_example ; sbx rm sbxenv-sandbox --force ; sbx env run --force`
+      * If no changes are detected sbx will reuse cache, and the above command will complete within ~2 seconds.
+      * If changes are detected it's better at forcing an image rebuild. (~5 minutes)
     * `sbx ls`
       ```console
       SANDBOX           AGENT             STATUS                 PORTS   WORKSPACE   CREATED
       local             custom-pi-image   ● running (detached)           -           33s
       sbx-kit-builder   sbx-kit-builder   ● running (detached)           -           10m
       ```
-19. Basic Smoke Test Troubleshooting and Usage: 
+19. Smoke Test, Troubleshooting, and Usage Tips: 
     * Verify secrets look correct before moving on  
       `sbx secret ls`
-    * `cd ~/docker_sandbox_sbx_schema_v3_example ; sbx env run --force`
+    * `cd ~/docker_sandbox_sbx_schema_v3_example ; sbx rm sbxenv-sandbox --force ; sbx env run --force`
     * Open a 2nd terminal and paste the following:  
       `tail -f "/Users/$USER/Library/Application Support/com.docker.sandboxes/sandboxes/sandboxd/daemon.log"`  
       ^-- That shows you logs, which can be used to verify credential substitution proxy is working
+    * Open a 3rd terminal and paste the following:  
+      `brew install watch`  
+      `watch sbx policy log`  
+      ^-- That shows you logs of blocked and allowed requests + allowed request count. 
     * ```shell
       # [agent@local:~]
       curl google.com
@@ -466,20 +486,130 @@ There are still bugs to work out (around step 19), but overall it's a good examp
       # ^-- This also works, because of whitelisting in declarative network policy
 
       # [agent@local:~]
-      curl http://host.docker.internal:8000/v1/models -H "Authorization: Bearer sbx-proxy-substituted-credential"
-      # ^-- This will fail, because sbx proxy will not substitue outbound HTTP traffic
-      # ^-- returns {"error":{"message":"Invalid API key","type":"authentication_error","param":null,"code":null}}
+      curl http://host.docker.internal:8000/health
+      # ^-- Confirms basic network access to oMLX hosted on Mac is working
+
+      # There is an oddity that I had to workaround
+      curl https://host.docker.internal:8443/health
+      # ^-- this (unexpectedly) throws an SSL error due to a problem integrating caddy_ca.crt
+      #     My understanding of the problem is that caddy_ca.crt is correctly trusted by the system
+      #     because if you temporarily switch to root and try that it will work, based on the following
+      sudo su -
+      #^-- switches from agent to root
+      curl https://host.docker.internal:8443/health
+      #^-- works when run as root (because root has different env vars)
+      exit
+      #^-- switches from root back to agent
+      no_proxy=host.docker.internal curl https://host.docker.internal:8443/health
+      # ^-- returns successful, which further confirms caddy_ca.crt is trusted by the sandbox.
+      #     Based on this I theorize that the unexpected CA cert error is related to the sbx-host-proxy
+      #     not trusting caddy_ca.crt
+      # This creates a bit of a problem...
+      # sbx-host-proxy is responsible for injecting the auth header, so modifying the no_proxy env var
+      # would fix the https error, but skip sbx-host-proxy(that injects credentials), which would result
+      # in not having credentials.
+      curl http://host.docker.internal:8000/v1/models
+      # ^-- note /v1/models is an authenticated endpoint, this fails as expected, saying API key is required.
+      curl -k https://host.docker.internal:8443/v1/models
       curl -k https://host.docker.internal:8443/v1/models -H "Authorization: Bearer sbx-proxy-substituted-credential"
-      # TO DO fix CA not recognized, works with -k 
-      pi
-      # ^-- will start the pi agent. (also fails with CA issue...)
-      test
-      # ^-- test the pi agent responds to a prompt
+      # ^-- Here both work, because traffic goes through sbx-host-proxy, which ends up injecting the auth header.
+      #     Unfortunately it works by ignoring all Certificate Authorites.
+      #     Which creates an unacceptable security posture.
+      # This seems to be a limitation of sbx. I will create a GH issue for it.
+      # In the mean time Im working around the issue.
       ```
-    * If you need to whitelist more domains, you can do it imperatively using curl command's
+      * If you need to whitelist more domains, you can do it imperatively using curl command's
       feedback suggestions, or alternatively declaratively approve by editing pi-config.yaml
       & rebuilding which would capture the network policy as code.  
       `codium ~/docker_sandbox_sbx_schema_v3_example/kits/mixins/pi-config/pi-config.yaml`  
       `cd ~/docker_sandbox_sbx_schema_v3_example ; sbx rm sbxenv-sandbox --force ; sbx env run --force`
-20. Further Explanations for understanding:
-    * TO DO
+20. Workaround internal_ca.cert limitation of v0.55.0
+    * The previous troubleshooting step shows that sbx has issues integrating caddy_ca.crt
+    * My theory of the problem is that
+      * Architecture wise there are 2 Micro VMs https://docs.docker.com/ai/sandboxes/architecture/
+        * The caddy_ca.crt is trusted by the sandbox microvm based on testing shown in step 19.
+        * sbx's host-side proxy is a 2nd Micro VM, and I believe the issue / limitation I'm running into
+          is that caddy_ca.crt isn't trusted by sbx's host-side proxy & there doesn't seem to be a way
+          to configure this.
+    * Disabling HTTPS cert validation entirely would be unacceptable, so the workaround I came up with
+      is as follows.
+    * Instead of having sbx's host-side proxy inject the Auth Header, I've configured Caddy to take on
+      the role of injecting the Auth Header.
+      ```shell
+      [admin@Mac:~]
+      export OMLX_API_KEY=$(cat /Users/$USER/.omlx/settings.json | grep "\"api_key\":" | cut -d ":" -f 2 | tr -d "\"|,| ")
+      echo $OMLX_API_KEY
+      
+      # v-- copy paste the below as a 7 line multi line command.
+      cat << EOF | tee /opt/homebrew/etc/Caddyfile
+      localhost:8443, host.docker.internal:8443 {
+        reverse_proxy localhost:8000 {
+            header_up Authorization "Bearer $OMLX_API_KEY"
+        }
+      }
+      EOF
+      
+      # v-- verify the config file was created (Note: the env vars value is added to the config.)
+      cat /opt/homebrew/etc/Caddyfile
+      
+      brew services restart caddy
+      # ^-- restart caddy, so it'll use the new config
+      ```  
+    * Now re-enter the sandbox:  
+      ```shell
+      [admin@Mac:~]
+      cd ~/docker_sandbox_sbx_schema_v3_example ; sbx rm sbxenv-sandbox --force ; sbx env run --force
+      [agent@sbxenv-sandbox:~]
+      no_proxy=host.docker.internal curl https://host.docker.internal:8443/v1/models
+      # ^-- The authenticated endpoint now works (only caddy is being used in place of sbx proxy for credentials)
+      ```
+21. To make the above a persistent, exit the above, or open a new terminal on your mac  
+    * ```shell
+      [admin@Mac:~]
+      codium --new-window ~/docker_sandbox_sbx_schema_v3_example/sbxenv.yaml
+      ```
+    * Replace this:
+      ```console
+      env:
+        TINI_SUBREAPER: true #<-- gets rid of a warning message
+      #  no_proxy: "localhost,127.0.0.1,::1,gateway.docker.internal,host.docker.internal"
+      ```
+    * With this: (basically uncomment 1 line)
+      ```console
+      env:
+        TINI_SUBREAPER: true #<-- gets rid of a warning message
+        no_proxy: "localhost,127.0.0.1,::1,gateway.docker.internal,host.docker.internal"
+      ```
+    * Rebuild:  
+      ```shell
+      # [admin@Mac:~]
+      cd ~/docker_sandbox_sbx_schema_v3_example ; sbx rm sbxenv-sandbox --force ; sbx env run --force
+      ```
+    * Now this will work:
+      ```shell
+      [agent@sbxenv-sandbox:~]
+      echo $no_proxy
+      # ^-- verify you see host.docker.internal
+
+      curl https://host.docker.internal:8443/v1/models
+      # ^-- works
+
+      pi
+      # [pi.dev agent prompt]
+      test
+      # ^-- pi.dev working in sandbox.
+      !curl google.com
+      # ^-- adding ! in front, tells pi prompt to run it as a shell command
+      #     we get confirmation of approval required
+      ```
+22. Recap & Further Explanations:  
+    pi.dev now works with a robust security posture / secure sandbox:  
+    1. Using a local AI model that's basically free (My Mac Idles at 7 Watts)
+    2. With file system & hypervisor sandbox isolation
+    3. With no knowledge of oMLX (local AI model provider's) API Key
+    4. In a highly customizable way
+       * ./kits/mixins/pi-config/settings.json line 17 shows a custom npm package
+    5. With network policy whitelisting
+    6. There's enough defense in depth, that it's safe to use pi.dev in YOLO mode with well managed risk.
+    7. The setup is also safer to experiment with since poisioned npm packages, skills, or zero days
+       would be limited in terms of potential blast radius.

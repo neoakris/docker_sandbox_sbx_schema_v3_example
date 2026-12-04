@@ -12,6 +12,7 @@ kits: #Note if using mixins all must be purely mixin_schema_v3 (or purely mixin_
 - ./kits/mixins/pi-config/
 env:
   TINI_SUBREAPER: true #<-- gets rid of a warning message
+#  no_proxy: "localhost,127.0.0.1,::1,gateway.docker.internal,host.docker.internal"
 # ports: #<-- This example is NOT USING THIS feature, it's just provided as a syntax example.
 # - sandbox: 8080 # Map sandbox port 8080 (the sandbox runs in a microVM instead of a container)
 #   host: 8080    # to host port 8080

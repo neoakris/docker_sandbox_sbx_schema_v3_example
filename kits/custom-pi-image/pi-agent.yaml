@@ -10,11 +10,8 @@ capabilities:
 - type: com.docker.sandbox/long-running@1 #<-- for running sandbox in detached mode (allows run in background)
 - type: com.docker.sandbox/network-policy@1 #<-- network whitelisting
   config:
-    runtime:
+    runtime: # network policy allowed at runtime
       allow:
       - registry.npmjs.org
-- type: com.docker.sandbox/lifecycle@1
-  config:
-    install:
-    - command: update-ca-certificates
-      user: "0" #<--root
+      - "*.docker.io:443" #allows docker pull from docker hub
+      - "**.docker.com" #allows docker pull from docker hub & download.docker.com
