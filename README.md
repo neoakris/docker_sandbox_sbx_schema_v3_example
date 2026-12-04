@@ -395,13 +395,11 @@ The following instructions have been manually QA'd and tested on a factory reset
           * You'll notice the placeholder value has been declaratively configured.
           * The advantage of this 2nd approach is that you don't need to know the format of
             the auth header.
-        * NOTE: The 2nd methodology isn't actually working correctly in step 19, that said
-          the reason it's not working is related to a complication with the custom CA. I'll
-          leave this here as most of the explanation should still be valid, and I suspect the
-          logic would work with a HTTPS cert signed by lets encrypt. I'll also put in a bug/
-          feature request to see if there's a good way to get this working.
-         * There's a catch 22 where sbx proxy is needed for cred substitution, but it also
-           breaks custom CA.
+        * NOTE: Both credential methodologies have some minor issues, in this setup due to
+          a complication with caddy's custom CA.crt, I'll leave this here as the explanations
+          are still relatively valid / useful for scenarios of certs signed by a public
+          internet trusted CAs.  
+          Step 19 explains the issue and a workaround in more detail.
 15. Finish configuring sbx
     * So far we installed sbx, logged into docker, and added a credential to keyring.
     * sbx needs to be initialized with a global network policy. 
